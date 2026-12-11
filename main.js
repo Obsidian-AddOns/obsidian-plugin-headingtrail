@@ -1,0 +1,164 @@
+const { MarkdownView, Plugin, PluginSettingTab, Setting } = require('obsidian');
+
+function ancestors(headings, current) {
+  const path = [];
+  for (const heading of headings) {
+    if (!current(heading)) break;
+    while (path.length && path[path.length - 1].level >= heading.level) path.pop();
+    path.push(heading);
+  }
+  return path;
+}
+
+class HeadingTrailSettings extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    this.containerEl.empty();
+    new Setting(this.containerEl)
+      .setName('Layout')
+      .setDesc('Display headings side by side or stacked with indentation.')
+      .addDropdown(dropdown => dropdown
+        .addOption('inline', 'Side by side')
+        .addOption('stacked', 'Stacked (indented)')
+        .setValue(this.plugin.settings.layout)
+        .onChange(async layout => {
+          this.plugin.settings.layout = layout;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.refresh();
+        }));
+  }
+}
+
+module.exports = class HeadingTrail extends Plugin {
+  async onload() {
+    this.settings = { layout: 'inline', ...await this.loadData() };
+    this.panes = new Map();
+    this.addSettingTab(new HeadingTrailSettings(this.app, this));
+    this.registerEvent(this.app.workspace.on('layout-change', () => this.refresh()));
+    this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.refresh()));
+    this.registerEvent(this.app.workspace.on('editor-change', () => this.updateAll()));
+    this.registerEvent(this.app.metadataCache.on('changed', () => this.updateAll()));
+    this.app.workspace.onLayoutReady(() => this.refresh());
+  }
+
+  onunload() {
+    for (const pane of this.panes.values()) this.removePane(pane);
+    this.panes.clear();
+  }
+
+  refresh() {
+    const leaves = this.app.workspace.getLeavesOfType('markdown');
+    for (const [leaf, pane] of this.panes) {
+      if (!leaves.includes(leaf)) {
+        this.removePane(pane);
+        this.panes.delete(leaf);
+      }
+    }
+    for (const leaf of leaves) {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView)) continue;
+      const editor = view.getMode() === 'source';
+      const scroll = editor ? view.editor.cm?.scrollDOM : view.contentEl.querySelector('.markdown-preview-view');
+      const old = this.panes.get(leaf);
+      if (old && (old.view !== view || old.scroll !== scroll || !old.bar.isConnected)) {
+        this.removePane(old);
+        this.panes.delete(leaf);
+      }
+      if (!scroll) continue;
+      if (!this.panes.has(leaf)) {
+        const bar = document.createElement('nav');
+        bar.className = 'heading-trail';
+        bar.setAttribute('aria-label', 'Current heading path');
+        view.contentEl.prepend(bar);
+        const pane = { view, scroll, bar, editor, frame: 0, key: '' };
+        pane.onScroll = () => this.schedule(pane);
+        scroll.addEventListener('scroll', pane.onScroll, { passive: true });
+        if (!editor) {
+          pane.observer = new MutationObserver(() => {
+            pane.key = '';
+            this.schedule(pane);
+          });
+          pane.observer.observe(scroll, { childList: true, subtree: true, characterData: true });
+        }
+        this.panes.set(leaf, pane);
+      }
+      this.schedule(this.panes.get(leaf));
+    }
+  }
+
+  removePane(pane) {
+    cancelAnimationFrame(pane.frame);
+    pane.scroll.removeEventListener('scroll', pane.onScroll);
+    pane.observer?.disconnect();
+    pane.bar.remove();
+  }
+
+  schedule(pane) {
+    if (!pane.frame) pane.frame = requestAnimationFrame(() => {
+      pane.frame = 0;
+      this.update(pane);
+    });
+  }
+
+  updateAll() {
+    for (const pane of this.panes.values()) this.schedule(pane);
+  }
+
+  update(pane) {
+    const { view, scroll, editor } = pane;
+    if (!view.file || !pane.bar.isConnected || (editor !== (view.getMode() === 'source'))) {
+      this.refresh();
+      return;
+    }
+    const top = scroll.getBoundingClientRect().top + 2;
+    let path;
+    if (editor) {
+      const cm = view.editor.cm;
+      const pos = cm.posAtCoords({ x: scroll.getBoundingClientRect().left + 20, y: top }, false);
+      if (pos == null) return;
+      const line = cm.state.doc.lineAt(pos).number - 1;
+      const headings = (this.app.metadataCache.getFileCache(view.file)?.headings || [])
+        .map(h => ({ text: h.heading, level: h.level, line: h.position.start.line }));
+      path = ancestors(headings, h => h.line <= line).filter(h => {
+        const rect = cm.coordsAtPos(cm.state.doc.line(h.line + 1).from);
+        return !rect || rect.bottom < top;
+      });
+    } else {
+      const headings = [...scroll.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+        .filter(el => !el.closest('.internal-embed'))
+        .map(el => ({ text: el.textContent.trim(), level: Number(el.tagName[1]), el }));
+      path = ancestors(headings, h => h.el.getBoundingClientRect().top < top)
+        .filter(h => h.el.getBoundingClientRect().bottom < top);
+    }
+    const key = view.file.path + this.settings.layout + JSON.stringify(path.map(h => [h.level, h.text, h.line]));
+    if (pane.key === key) return;
+    pane.key = key;
+    pane.bar.replaceChildren();
+    pane.bar.classList.toggle('is-stacked', this.settings.layout === 'stacked');
+    pane.bar.hidden = path.length === 0;
+    for (const heading of path) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'heading-trail-item';
+      button.style.setProperty('--heading-level', heading.level - 1);
+      button.textContent = heading.text;
+      button.title = heading.text;
+      button.setAttribute('aria-label', `H${heading.level}: ${heading.text}`);
+      button.addEventListener('click', () => {
+        if (editor) {
+          view.editor.scrollIntoView({
+            from: { line: heading.line, ch: 0 },
+            to: { line: heading.line, ch: 0 }
+          }, true);
+        } else {
+          heading.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+      pane.bar.append(button);
+    }
+  }
+};

@@ -1,0 +1,9 @@
+{
+  "id": "heading-trail",
+  "name": "Heading Trail",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.3",
+  "description": "Keep the current heading path visible while scrolling a note.",
+  "author": "Christian Helm",
+  "isDesktopOnly": false
+}

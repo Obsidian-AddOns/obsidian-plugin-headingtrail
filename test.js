@@ -1,0 +1,25 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(__dirname + '/main.js', 'utf8');
+const context = {
+  module: { exports: {} },
+  require: () => ({ MarkdownView: class {}, Plugin: class {}, PluginSettingTab: class {}, Setting: class {} })
+};
+vm.runInNewContext(source + '\nthis.ancestors = ancestors;', context);
+
+const headings = [
+  { level: 1, line: 0, text: 'Title' },
+  { level: 2, line: 5, text: 'Chapter' },
+  { level: 3, line: 12, text: 'Section' },
+  { level: 2, line: 30, text: 'Next chapter' },
+  { level: 6, line: 40, text: 'Detail' }
+];
+
+const trail = line => Array.from(context.ancestors(headings, h => h.line <= line), h => h.text);
+assert.deepEqual(trail(-1), []);
+assert.deepEqual(trail(16), ['Title', 'Chapter', 'Section']);
+assert.deepEqual(trail(35), ['Title', 'Next chapter']);
+assert.deepEqual(trail(42), ['Title', 'Next chapter', 'Detail']);
+console.log('Heading path checks passed.');
