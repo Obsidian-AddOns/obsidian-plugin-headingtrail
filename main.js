@@ -30,12 +30,38 @@ class HeadingTrailSettings extends PluginSettingTab {
           await this.plugin.saveData(this.plugin.settings);
           this.plugin.refresh();
         }));
+    new Setting(this.containerEl)
+      .setName('Position')
+      .setDesc('Overlay covers the top of the note. Floating sits in the top left or top right corner. Above the note covers nothing but moves the text down when the trail changes height.')
+      .addDropdown(dropdown => dropdown
+        .addOption('overlay', 'Overlay (full width)')
+        .addOption('floating-left', 'Floating (top left)')
+        .addOption('floating-right', 'Floating (top right)')
+        .addOption('pushed', 'Above the note')
+        .setValue(this.plugin.settings.position)
+        .onChange(async position => {
+          this.plugin.settings.position = position;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.refresh();
+        }));
+    new Setting(this.containerEl)
+      .setName('Collapse')
+      .setDesc('Show only the current heading. The full path appears on hover or keyboard focus.')
+      .addToggle(toggle => toggle
+        .setValue(this.plugin.settings.collapse)
+        .onChange(async collapse => {
+          this.plugin.settings.collapse = collapse;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.refresh();
+        }));
   }
 }
 
 module.exports = class HeadingTrail extends Plugin {
   async onload() {
-    this.settings = { layout: 'inline', ...await this.loadData() };
+    this.settings = { layout: 'inline', position: 'overlay', collapse: false, ...await this.loadData() };
+    // Earlier builds saved the right-hand floating card as 'floating'.
+    if (this.settings.position === 'floating') this.settings.position = 'floating-right';
     this.panes = new Map();
     this.addSettingTab(new HeadingTrailSettings(this.app, this));
     this.registerEvent(this.app.workspace.on('layout-change', () => this.refresh()));
@@ -134,11 +160,16 @@ module.exports = class HeadingTrail extends Plugin {
       path = ancestors(headings, h => h.el.getBoundingClientRect().top < top)
         .filter(h => h.el.getBoundingClientRect().bottom < top);
     }
-    const key = view.file.path + this.settings.layout + JSON.stringify(path.map(h => [h.level, h.text, h.line]));
+    const { layout, position, collapse } = this.settings;
+    const key = view.file.path + JSON.stringify([layout, position, collapse, path.map(h => [h.level, h.text, h.line])]);
     if (pane.key === key) return;
     pane.key = key;
     pane.bar.replaceChildren();
-    pane.bar.classList.toggle('is-stacked', this.settings.layout === 'stacked');
+    pane.bar.classList.toggle('is-stacked', layout === 'stacked');
+    pane.bar.classList.toggle('is-floating', position.startsWith('floating-'));
+    pane.bar.classList.toggle('is-floating-left', position === 'floating-left');
+    pane.bar.classList.toggle('is-pushed', position === 'pushed');
+    pane.bar.classList.toggle('is-collapsed', collapse);
     pane.bar.hidden = path.length === 0;
     for (const heading of path) {
       const button = document.createElement('button');

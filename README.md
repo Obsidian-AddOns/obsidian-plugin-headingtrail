@@ -1,5 +1,8 @@
 # Heading Trail
 
+[![Tests](https://github.com/Obsidian-AddOns/obsidian-plugin-headingtrail/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/Obsidian-AddOns/obsidian-plugin-headingtrail/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/Obsidian-AddOns/obsidian-plugin-headingtrail?label=release)](https://github.com/Obsidian-AddOns/obsidian-plugin-headingtrail/releases/latest)
+
 Keep the current heading path visible while scrolling through a long Obsidian note. For example, a section under three headings shows `Title › Chapter › Section`. Click a heading in the trail to jump back to it.
 
 Works in Reading view and Live Preview, including split panes. The trail appears only after a heading has scrolled out of view.
@@ -7,6 +10,14 @@ Works in Reading view and Live Preview, including split panes. The trail appears
 ## Layout
 
 The default layout places headings side by side. In **Settings → Community plugins → Heading Trail**, switch **Layout** to **Stacked (indented)** to show a hierarchy with `↳` markers. The choice is saved per vault.
+
+**Position** controls where the trail appears:
+
+- **Overlay (full width)**: across the top of the note. It covers the first lines.
+- **Floating (top left / top right)**: a compact card in the top left or top right corner. On wide windows with a limited line length, it usually sits in the empty margin.
+- **Above the note**: the note moves down, so nothing is covered. The text shifts whenever the trail changes height.
+
+Turn on **Collapse** to show only the current heading (`… › Section`). The full path appears on hover or keyboard focus.
 
 ## Local installation
 
