@@ -1,4 +1,4 @@
-const { MarkdownView, Plugin, PluginSettingTab, Setting } = require('obsidian');
+const { MarkdownView, Menu, Plugin, PluginSettingTab, Setting } = require('obsidian');
 
 function ancestors(headings, current) {
   const path = [];
@@ -8,6 +8,18 @@ function ancestors(headings, current) {
     path.push(heading);
   }
   return path;
+}
+
+/** Headings that share the nearest higher-level heading with `target` (including `target`). */
+function siblings(headings, target) {
+  const parents = new Map();
+  const stack = [];
+  for (const heading of headings) {
+    while (stack.length && stack[stack.length - 1].level >= heading.level) stack.pop();
+    parents.set(heading, stack[stack.length - 1]);
+    stack.push(heading);
+  }
+  return headings.filter(heading => parents.get(heading) === parents.get(target));
 }
 
 class HeadingTrailSettings extends PluginSettingTab {
@@ -54,12 +66,22 @@ class HeadingTrailSettings extends PluginSettingTab {
           await this.plugin.saveData(this.plugin.settings);
           this.plugin.refresh();
         }));
+    new Setting(this.containerEl)
+      .setName('Sibling menu')
+      .setDesc('Clicking a heading opens a list of the headings on the same level. When off, clicking jumps to the heading.')
+      .addToggle(toggle => toggle
+        .setValue(this.plugin.settings.siblingMenu)
+        .onChange(async siblingMenu => {
+          this.plugin.settings.siblingMenu = siblingMenu;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.refresh();
+        }));
   }
 }
 
 module.exports = class HeadingTrail extends Plugin {
   async onload() {
-    this.settings = { layout: 'inline', position: 'overlay', collapse: false, ...await this.loadData() };
+    this.settings = { layout: 'inline', position: 'overlay', collapse: false, siblingMenu: false, ...await this.loadData() };
     // Earlier builds saved the right-hand floating card as 'floating'.
     if (this.settings.position === 'floating') this.settings.position = 'floating-right';
     this.panes = new Map();
@@ -147,8 +169,7 @@ module.exports = class HeadingTrail extends Plugin {
       const pos = cm.posAtCoords({ x: scroll.getBoundingClientRect().left + 20, y: top }, false);
       if (pos == null) return;
       const line = cm.state.doc.lineAt(pos).number - 1;
-      const headings = (this.app.metadataCache.getFileCache(view.file)?.headings || [])
-        .map(h => ({ text: h.heading, level: h.level, line: h.position.start.line }));
+      const headings = this.fileHeadings(view.file);
       path = ancestors(headings, h => h.line <= line).filter(h => {
         const rect = cm.coordsAtPos(cm.state.doc.line(h.line + 1).from);
         return !rect || rect.bottom < top;
@@ -160,8 +181,8 @@ module.exports = class HeadingTrail extends Plugin {
       path = ancestors(headings, h => h.el.getBoundingClientRect().top < top)
         .filter(h => h.el.getBoundingClientRect().bottom < top);
     }
-    const { layout, position, collapse } = this.settings;
-    const key = view.file.path + JSON.stringify([layout, position, collapse, path.map(h => [h.level, h.text, h.line])]);
+    const { layout, position, collapse, siblingMenu } = this.settings;
+    const key = view.file.path + JSON.stringify([layout, position, collapse, siblingMenu, path.map(h => [h.level, h.text, h.line])]);
     if (pane.key === key) return;
     pane.key = key;
     pane.bar.replaceChildren();
@@ -179,17 +200,53 @@ module.exports = class HeadingTrail extends Plugin {
       button.textContent = heading.text;
       button.title = heading.text;
       button.setAttribute('aria-label', `H${heading.level}: ${heading.text}`);
+      if (siblingMenu) button.setAttribute('aria-haspopup', 'menu');
       button.addEventListener('click', () => {
+        if (siblingMenu && this.openSiblingMenu(view, heading, button)) return;
         if (editor) {
-          view.editor.scrollIntoView({
-            from: { line: heading.line, ch: 0 },
-            to: { line: heading.line, ch: 0 }
-          }, true);
+          this.jumpTo(view, heading.line);
         } else {
           heading.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
       pane.bar.append(button);
     }
+  }
+
+  fileHeadings(file) {
+    return (this.app.metadataCache.getFileCache(file)?.headings || [])
+      .map(h => ({ text: h.heading, level: h.level, line: h.position.start.line }));
+  }
+
+  jumpTo(view, line) {
+    if (view.getMode() === 'source') {
+      view.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+    } else {
+      view.previewMode.applyScroll(line);
+    }
+  }
+
+  /** Returns false when the clicked heading cannot be found in the metadata cache. */
+  openSiblingMenu(view, heading, button) {
+    const headings = this.fileHeadings(view.file);
+    let target = headings.find(h => h.line === heading.line);
+    if (!target) {
+      // Reading view headings come from the DOM and carry no line number. The heading path has
+      // one heading per level, so the level identifies the matching cache entry.
+      const topLine = view.previewMode.getScroll();
+      target = ancestors(headings, h => h.line <= topLine).find(h => h.level === heading.level)
+        || headings.find(h => h.level === heading.level && h.text === heading.text);
+    }
+    if (!target) return false;
+    const menu = new Menu();
+    for (const sibling of siblings(headings, target)) {
+      menu.addItem(item => item
+        .setTitle(sibling.text)
+        .setChecked(sibling === target)
+        .onClick(() => this.jumpTo(view, sibling.line)));
+    }
+    const rect = button.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom });
+    return true;
   }
 };

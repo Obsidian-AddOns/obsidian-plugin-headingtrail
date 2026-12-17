@@ -19,6 +19,8 @@ The default layout places headings side by side. In **Settings → Community plu
 
 Turn on **Collapse** to show only the current heading (`… › Section`). The full path appears on hover or keyboard focus.
 
+Turn on **Sibling menu** to open a list of the headings on the same level when you click a heading in the trail. The current heading is checked; choose another one to jump to it. When the setting is off, clicking jumps to the clicked heading.
+
 ## Local installation
 
 Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/heading-trail/`. Restart Obsidian, then enable **Heading Trail** under **Settings → Community plugins**. Disable other sticky-heading plugins if their bars overlap.

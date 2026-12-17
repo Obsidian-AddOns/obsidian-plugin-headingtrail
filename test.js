@@ -7,7 +7,7 @@ const context = {
   module: { exports: {} },
   require: () => ({ MarkdownView: class {}, Plugin: class {}, PluginSettingTab: class {}, Setting: class {} })
 };
-vm.runInNewContext(source + '\nthis.ancestors = ancestors;', context);
+vm.runInNewContext(source + '\nthis.ancestors = ancestors;\nthis.siblings = siblings;', context);
 
 const headings = [
   { level: 1, line: 0, text: 'Title' },
@@ -23,3 +23,12 @@ assert.deepEqual(trail(16), ['Title', 'Chapter', 'Section']);
 assert.deepEqual(trail(35), ['Title', 'Next chapter']);
 assert.deepEqual(trail(42), ['Title', 'Next chapter', 'Detail']);
 console.log('Heading path checks passed.');
+
+// Siblings share the same parent heading, so a skipped level (H2 -> H6) still counts as a child.
+const siblingTexts = text => Array.from(
+  context.siblings(headings, headings.find(h => h.text === text)), h => h.text);
+assert.deepEqual(siblingTexts('Title'), ['Title']);
+assert.deepEqual(siblingTexts('Chapter'), ['Chapter', 'Next chapter']);
+assert.deepEqual(siblingTexts('Section'), ['Section']);
+assert.deepEqual(siblingTexts('Detail'), ['Detail']);
+console.log('Sibling checks passed.');
