@@ -73,6 +73,55 @@
   font-weight: 700;
 }
 
+.heading-trail.is-floating {
+  left: auto;
+  top: 8px;
+  right: 16px;
+  flex-wrap: wrap;
+  max-width: min(48ch, calc(100% - 32px));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.heading-trail.is-floating-left {
+  left: 16px;
+  right: auto;
+}
+
+/* The trail becomes a regular block above the note, so the note view has to shrink to make room. */
+.view-content:has(> .heading-trail.is-pushed:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+
+.view-content:has(> .heading-trail.is-pushed:not([hidden])) > :not(.heading-trail) {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.heading-trail.is-pushed {
+  position: static;
+  flex: none;
+  box-shadow: none;
+}
+
+/* Collapsed: only the deepest heading stays visible until the trail is hovered or focused. */
+.heading-trail.is-collapsed:not(:hover, :focus-within) .heading-trail-item:not(:last-child) {
+  display: none;
+}
+
+.heading-trail.is-collapsed:not(:hover, :focus-within) .heading-trail-item:last-child {
+  padding-left: 6px;
+}
+
+.heading-trail.is-collapsed:not(:hover, :focus-within) .heading-trail-item:last-child:not(:first-child)::before {
+  content: '… ›';
+  width: auto;
+  padding-right: 10px;
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
 .heading-trail[hidden] {
   display: none;
 }
