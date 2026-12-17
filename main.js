@@ -122,6 +122,7 @@ module.exports = class HeadingTrail extends Plugin {
         bar.className = 'heading-trail';
         bar.setAttribute('aria-label', 'Current heading path');
         view.contentEl.prepend(bar);
+        view.contentEl.classList.add('heading-trail-container');
         const pane = { view, scroll, bar, editor, frame: 0, key: '' };
         pane.onScroll = () => this.schedule(pane);
         scroll.addEventListener('scroll', pane.onScroll, { passive: true });
@@ -143,6 +144,7 @@ module.exports = class HeadingTrail extends Plugin {
     pane.scroll.removeEventListener('scroll', pane.onScroll);
     pane.observer?.disconnect();
     pane.bar.remove();
+    pane.view.contentEl.classList.remove('heading-trail-container', 'heading-trail-pushed');
   }
 
   schedule(pane) {
@@ -182,6 +184,7 @@ module.exports = class HeadingTrail extends Plugin {
         .filter(h => h.el.getBoundingClientRect().bottom < top);
     }
     const { layout, position, collapse, siblingMenu } = this.settings;
+    view.contentEl.classList.toggle('heading-trail-pushed', position === 'pushed' && path.length > 0);
     const key = view.file.path + JSON.stringify([layout, position, collapse, siblingMenu, path.map(h => [h.level, h.text, h.line])]);
     if (pane.key === key) return;
     pane.key = key;

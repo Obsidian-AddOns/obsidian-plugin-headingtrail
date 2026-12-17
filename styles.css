@@ -1,4 +1,4 @@
-.view-content:has(> .heading-trail) {
+.view-content.heading-trail-container {
   position: relative;
 }
 
@@ -89,12 +89,12 @@
 }
 
 /* The trail becomes a regular block above the note, so the note view has to shrink to make room. */
-.view-content:has(> .heading-trail.is-pushed:not([hidden])) {
+.view-content.heading-trail-pushed {
   display: flex;
   flex-direction: column;
 }
 
-.view-content:has(> .heading-trail.is-pushed:not([hidden])) > :not(.heading-trail) {
+.view-content.heading-trail-pushed > :not(.heading-trail) {
   flex: 1 1 0;
   min-height: 0;
 }
