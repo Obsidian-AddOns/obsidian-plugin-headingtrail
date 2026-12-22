@@ -29,13 +29,13 @@ This repository is not published to the Obsidian community directory. A GitHub c
 
 ## Development
 
-The root `main.js` is the plugin source; no build step or npm dependencies are required. Run the heading-path test with:
+The plugin source is `src/main.js`. `npm run build` bundles it with esbuild into the root `main.js`, which is committed because Obsidian loads it. Install dependencies with `npm ci`, then run the heading-path test with:
 
 ```sh
-node test.js
+npm test
 ```
 
-Pull requests and pushes to `main` run the test in GitHub Actions. For a release, update `version` in `manifest.json` to the next `x.y.z` version, commit the change, then push a tag with exactly the same version (for example, `0.1.0`). GitHub Actions checks the tag and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets. It does not publish every commit automatically.
+Pull requests and pushes to `main` run the test in GitHub Actions. For a release, run `npm version patch` (or `minor`/`major`) on a clean `main` branch. It raises the version in `package.json`, copies it into `manifest.json`, rebuilds `main.js`, and creates a commit and a tag named exactly like the version (for example, `0.1.0`). Push both with `git push --follow-tags`. GitHub Actions checks the tag and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets. It does not publish every commit automatically.
 
 GitHub releases do not automatically update manual vault installations. Automatic updates through Obsidian require publishing the plugin in the Community directory.
 

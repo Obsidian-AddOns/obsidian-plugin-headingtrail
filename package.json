@@ -1,0 +1,15 @@
+{
+  "name": "obsidian-plugin-headingtrail",
+  "version": "0.2.1",
+  "description": "Keep the current heading path visible while scrolling a note.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --platform=node --format=cjs --target=es2020 --external:obsidian --outfile=main.js",
+    "test": "node test.js",
+    "version": "node version-bump.mjs && npm run build && git add manifest.json main.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

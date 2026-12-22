@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(__dirname + '/main.js', 'utf8');
+const source = fs.readFileSync(__dirname + '/src/main.js', 'utf8');
 const context = {
   module: { exports: {} },
   require: () => ({ MarkdownView: class {}, Plugin: class {}, PluginSettingTab: class {}, Setting: class {} })
