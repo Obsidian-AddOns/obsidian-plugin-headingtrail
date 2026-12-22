@@ -10,7 +10,7 @@ function ancestors(headings, current) {
   return path;
 }
 
-/** Headings that share the nearest higher-level heading with `target` (including `target`). */
+/** Headings of the same level that share the nearest higher-level heading with `target` (including `target`). */
 function siblings(headings, target) {
   const parents = new Map();
   const stack = [];
@@ -19,7 +19,8 @@ function siblings(headings, target) {
     parents.set(heading, stack[stack.length - 1]);
     stack.push(heading);
   }
-  return headings.filter(heading => parents.get(heading) === parents.get(target));
+  return headings.filter(heading =>
+    heading.level === target.level && parents.get(heading) === parents.get(target));
 }
 
 class HeadingTrailSettings extends PluginSettingTab {

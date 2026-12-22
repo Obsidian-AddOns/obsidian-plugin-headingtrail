@@ -24,11 +24,34 @@ assert.deepEqual(trail(35), ['Title', 'Next chapter']);
 assert.deepEqual(trail(42), ['Title', 'Next chapter', 'Detail']);
 console.log('Heading path checks passed.');
 
-// Siblings share the same parent heading, so a skipped level (H2 -> H6) still counts as a child.
+// Siblings have the same level and the same parent heading. A skipped level (H2 -> H6) is a child, not a sibling of other levels.
 const siblingTexts = text => Array.from(
   context.siblings(headings, headings.find(h => h.text === text)), h => h.text);
 assert.deepEqual(siblingTexts('Title'), ['Title']);
 assert.deepEqual(siblingTexts('Chapter'), ['Chapter', 'Next chapter']);
 assert.deepEqual(siblingTexts('Section'), ['Section']);
 assert.deepEqual(siblingTexts('Detail'), ['Detail']);
+
+// A heading under a skipped level must not appear in the menu of a different level below the same parent.
+const skipped = [
+  { level: 1, line: 0, text: 'Title' },
+  { level: 3, line: 3, text: 'Skipped H3' },
+  { level: 2, line: 8, text: 'H2 chapter' }
+];
+const skippedTexts = text => Array.from(
+  context.siblings(skipped, skipped.find(h => h.text === text)), h => h.text);
+assert.deepEqual(skippedTexts('H2 chapter'), ['H2 chapter']);
+assert.deepEqual(skippedTexts('Skipped H3'), ['Skipped H3']);
+
+// The same level under different parents is not a sibling.
+const parents = [
+  { level: 1, line: 0, text: 'A' },
+  { level: 2, line: 2, text: 'A child' },
+  { level: 1, line: 5, text: 'B' },
+  { level: 2, line: 7, text: 'B child' }
+];
+const parentTexts = text => Array.from(
+  context.siblings(parents, parents.find(h => h.text === text)), h => h.text);
+assert.deepEqual(parentTexts('A child'), ['A child']);
+assert.deepEqual(parentTexts('A'), ['A', 'B']);
 console.log('Sibling checks passed.');
